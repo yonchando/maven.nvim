@@ -113,6 +113,7 @@ function ExecutionView:_on_input_change(query)
     end
     query = string.match(query, '%s$') and '' or query -- reset if end on space
     query = string.match(query, '(%S+)$') or '' -- take the last option to query
+    self._option_moved = false
     vim.schedule(function()
         query = string.gsub(query, '%W', '%%%1')
         local nodes = {}
@@ -168,13 +169,52 @@ function ExecutionView:_create_input_component()
         vim.api.nvim_set_current_win(self._options_component.winid)
         vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
     end
-    self._input_component:map('i', { '<C-n>', '<Down>' }, move_next)
+    local function move_option(delta)
+        return function()
+            self._option_moved = true
+            Utils.move_win_cursor(self._options_component.winid, delta)
+        end
+    end
+    self._input_component:map('i', '<Down>', move_option(1))
+    self._input_component:map('i', '<Up>', move_option(-1))
+    -- complete the highlighted option once the arrow keys were used, otherwise run the command
+    self._input_component:map('i', '<enter>', function()
+        if not self._option_moved then
+            return '<CR>'
+        end
+        vim.schedule(function()
+            self:_complete_option()
+        end)
+        return ''
+    end, { expr = true, noremap = true, replace_keycodes = true })
+    self._input_component:map('i', '<C-n>', move_next)
     self._input_component:map('n', { 'j', '<C-n>', '<Down>' }, move_next)
     self._input_component:map('n', { '<esc>', 'q' }, function()
         self._layout:unmount()
         if vim.api.nvim_win_is_valid(self._prev_win) then
             vim.api.nvim_set_current_win(self._prev_win)
         end
+    end)
+end
+
+---@private Complete the last word of the input with the highlighted option
+function ExecutionView:_complete_option()
+    local current_node = self._options_tree:get_node()
+    if not current_node or current_node.type == 'loading' then
+        return
+    end
+    self._option_moved = false
+    vim.schedule(function()
+        local line_text =
+            vim.api.nvim_buf_get_lines(self._input_component.bufnr, 0, 1, false)[1]
+        line_text = string.gsub(line_text, '(%S+)$', '')
+        local text = line_text .. current_node.name .. ' '
+        vim.api.nvim_buf_set_lines(self._input_component.bufnr, 0, 1, false, { text })
+        self._input_prompt:highlight(self._input_component.bufnr, MavenConfig.namespace, 1, 0)
+        vim.api.nvim_set_current_win(self._input_component.winid)
+        vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
+        vim.api.nvim_win_set_cursor(self._input_component.winid, { 1, string.len(text) })
+        vim.cmd('startinsert!')
     end)
 end
 
@@ -190,22 +230,7 @@ function ExecutionView:_create_options_component()
     }))
     self:_create_options_tree_list()
     self._options_component:map('n', '<enter>', function()
-        local current_node = self._options_tree:get_node()
-        if not current_node or current_node.type == 'loading' then
-            return
-        end
-        vim.schedule(function()
-            local line_text =
-                vim.api.nvim_buf_get_lines(self._input_component.bufnr, 0, 1, false)[1]
-            line_text = string.gsub(line_text, '(%S+)$', '')
-            local text = line_text .. current_node.name .. ' '
-            vim.api.nvim_buf_set_lines(self._input_component.bufnr, 0, 1, false, { text })
-            self._input_prompt:highlight(self._input_component.bufnr, MavenConfig.namespace, 1, 0)
-            vim.api.nvim_set_current_win(self._input_component.winid)
-            vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
-            vim.api.nvim_win_set_cursor(self._input_component.winid, { 1, string.len(text) })
-            vim.cmd('startinsert!')
-        end)
+        self:_complete_option()
     end)
     self._options_component:map('n', { 'i' }, function()
         vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
@@ -219,6 +244,7 @@ function ExecutionView:_create_options_component()
             vim.api.nvim_set_current_win(self._prev_win)
         end
     end)
+    Utils.map_arrow_keys(self._options_component)
 end
 
 ---@private Crete the layout

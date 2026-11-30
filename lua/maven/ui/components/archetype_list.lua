@@ -80,6 +80,7 @@ function ArchetypeList:_create_options_component()
         vim.api.nvim_win_set_cursor(self._input_component.winid, { 1, 0 })
         vim.cmd('startinsert!')
     end)
+    Utils.map_arrow_keys(self._options_component)
 end
 
 ---@private Create the options tree list
@@ -172,7 +173,13 @@ function ArchetypeList:_create_input_component()
         self:_submit_option()
         vim.cmd('stopinsert')
     end)
-    self._input_component:map('i', { '<C-n>', '<Down>' }, move_next)
+    self._input_component:map('i', '<Down>', function()
+        Utils.move_win_cursor(self._options_component.winid, 1)
+    end)
+    self._input_component:map('i', '<Up>', function()
+        Utils.move_win_cursor(self._options_component.winid, -1)
+    end)
+    self._input_component:map('i', '<C-n>', move_next)
     self._input_component:map('n', { 'j', '<C-n>', '<Down>' }, move_next)
 end
 

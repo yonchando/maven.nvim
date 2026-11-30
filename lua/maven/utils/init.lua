@@ -108,4 +108,25 @@ M.is_editor_win = function(winid)
     return vim.api.nvim_get_option_value('filetype', { buf = bufnr }) ~= 'maven'
 end
 
+---Map the arrow keys to h/j/k/l in normal mode for a nui component
+---@param component NuiPopup|NuiInput
+M.map_arrow_keys = function(component)
+    local keys = { ['<Left>'] = 'h', ['<Down>'] = 'j', ['<Up>'] = 'k', ['<Right>'] = 'l' }
+    for arrow, key in pairs(keys) do
+        component:map('n', arrow, key, { noremap = true, nowait = true })
+    end
+end
+
+---Move the cursor of a window by delta lines, clamped to the buffer
+---@param winid? number
+---@param delta number
+M.move_win_cursor = function(winid, delta)
+    if not winid or not vim.api.nvim_win_is_valid(winid) then
+        return
+    end
+    local count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid))
+    local row = vim.api.nvim_win_get_cursor(winid)[1] + delta
+    vim.api.nvim_win_set_cursor(winid, { math.max(1, math.min(row, count)), 0 })
+end
+
 return M

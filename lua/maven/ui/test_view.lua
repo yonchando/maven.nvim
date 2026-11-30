@@ -81,6 +81,15 @@ function TestView:_run(entry)
     run_test(entry)
 end
 
+---@private Close the view and run the highlighted entry of the options list
+function TestView:_run_current()
+    if #self._visible_entries == 0 then
+        return
+    end
+    local node = self._options_tree:get_node()
+    self:_run(node and node.entry)
+end
+
 ---@private Render the visible entries
 function TestView:_render_entries()
     local nodes = {}
@@ -146,11 +155,6 @@ function TestView:_create_input_component()
         },
     }, {
         prompt = Text(MavenConfig.options.icons.search .. '  ', highlights.SPECIAL),
-        on_submit = function()
-            vim.schedule(function()
-                self:_run(self._visible_entries[1])
-            end)
-        end,
         on_change = function(query)
             self:_on_input_change(query)
         end,
@@ -159,7 +163,17 @@ function TestView:_create_input_component()
         vim.api.nvim_set_current_win(self._options_component.winid)
         vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
     end
-    self._input_component:map('i', { '<C-n>', '<Down>' }, move_next, { noremap = true })
+    self._input_component:map('i', '<Down>', function()
+        Utils.move_win_cursor(self._options_component.winid, 1)
+    end, { noremap = true })
+    self._input_component:map('i', '<Up>', function()
+        Utils.move_win_cursor(self._options_component.winid, -1)
+    end, { noremap = true })
+    self._input_component:map('i', '<enter>', function()
+        vim.cmd('stopinsert')
+        self:_run_current()
+    end, { noremap = true })
+    self._input_component:map('i', '<C-n>', move_next, { noremap = true })
     self._input_component:map('n', { 'j', '<C-n>', '<Down>' }, move_next, { noremap = true })
     self._input_component:map('n', { '<esc>', 'q' }, function()
         self:_close()
@@ -183,10 +197,7 @@ function TestView:_create_options_component()
     }))
     self:_create_options_tree_list()
     self._options_component:map('n', '<enter>', function()
-        local node = self._options_tree:get_node()
-        if node then
-            self:_run(node.entry)
-        end
+        self:_run_current()
     end)
     self._options_component:map('n', { 'i' }, function()
         vim.api.nvim_set_current_win(self._input_component.winid)
@@ -195,6 +206,7 @@ function TestView:_create_options_component()
     self._options_component:map('n', { '<esc>', 'q' }, function()
         self:_close()
     end)
+    Utils.map_arrow_keys(self._options_component)
 end
 
 ---@private Create the layout
@@ -235,7 +247,6 @@ function TestView:mount()
     self:_create_layout()
     -- nui.input enters insert mode and focuses itself on mount; start in the options list instead
     vim.schedule(function()
-        vim.cmd('stopinsert')
         local winid = self._options_component.winid
         if winid and vim.api.nvim_win_is_valid(winid) then
             vim.api.nvim_set_current_win(winid)

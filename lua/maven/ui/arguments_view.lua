@@ -6,6 +6,7 @@ local Text = require('nui.text')
 local Popup = require('nui.popup')
 local highlights = require('maven.config.highlights')
 local MavenConfig = require('maven.config')
+local Utils = require('maven.utils')
 
 ---@class Option
 ---@field arg string
@@ -172,14 +173,48 @@ function ArgumentView:_create_input_component()
         vim.api.nvim_set_current_win(self._options_component.winid)
         vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
     end
-    self._input_component:map('i', { '<C-n>', '<Down>' }, move_next)
+    self._input_component:map('i', '<Down>', function()
+        Utils.move_win_cursor(self._options_component.winid, 1)
+    end)
+    self._input_component:map('i', '<Up>', function()
+        Utils.move_win_cursor(self._options_component.winid, -1)
+    end)
+    self._input_component:map('i', '<enter>', function()
+        self:_toggle_option()
+    end)
+    self._input_component:map('i', '<C-n>', move_next)
     self._input_component:map('n', { 'j', '<C-n>', '<Down>' }, move_next)
-    self._input_component:map('i', { '<enter>' }, move_next)
     self._input_component:map('n', { '<esc>', 'q' }, function()
         self._layout:unmount()
         if vim.api.nvim_win_is_valid(self._prev_win) then
             vim.api.nvim_set_current_win(self._prev_win)
         end
+    end)
+end
+
+---@private Toggle the highlighted argument of the options list
+function ArgumentView:_toggle_option()
+    local current_node = self._options_tree:get_node()
+
+    if not current_node or current_node.type == 'loading' then
+        return
+    end
+    vim.schedule(function()
+        for i = 1, #MavenConfig.options.default_arguments_view.arguments do
+            if
+                MavenConfig.options.default_arguments_view.arguments[i].arg
+                    == current_node.arg
+                and MavenConfig.options.default_arguments_view.arguments[i].value
+                    == current_node.value
+            then
+                if MavenConfig.options.default_arguments_view.arguments[i].enabled then
+                    MavenConfig.options.default_arguments_view.arguments[i].enabled = false
+                else
+                    MavenConfig.options.default_arguments_view.arguments[i].enabled = true
+                end
+            end
+        end
+        self:_create_options_tree_list()
     end)
 end
 
@@ -195,28 +230,7 @@ function ArgumentView:_create_options_component()
     }))
     self:_create_options_tree_list()
     self._options_component:map('n', { '<enter>', '<space>' }, function()
-        local current_node = self._options_tree:get_node()
-
-        if not current_node or current_node.type == 'loading' then
-            return
-        end
-        vim.schedule(function()
-            for i = 1, #MavenConfig.options.default_arguments_view.arguments do
-                if
-                    MavenConfig.options.default_arguments_view.arguments[i].arg
-                        == current_node.arg
-                    and MavenConfig.options.default_arguments_view.arguments[i].value
-                        == current_node.value
-                then
-                    if MavenConfig.options.default_arguments_view.arguments[i].enabled then
-                        MavenConfig.options.default_arguments_view.arguments[i].enabled = false
-                    else
-                        MavenConfig.options.default_arguments_view.arguments[i].enabled = true
-                    end
-                end
-            end
-            self:_create_options_tree_list()
-        end)
+        self:_toggle_option()
     end)
     self._options_component:map('n', 'i', function()
         vim.api.nvim_set_current_win(self._input_component.winid)
@@ -228,6 +242,7 @@ function ArgumentView:_create_options_component()
             vim.api.nvim_set_current_win(self._prev_win)
         end
     end)
+    Utils.map_arrow_keys(self._options_component)
 end
 
 ---@private Crete the layout

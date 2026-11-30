@@ -268,9 +268,18 @@ function FavoritesView:_create_input_component()
         vim.api.nvim_set_current_win(self._options_component.winid)
         vim.api.nvim_win_set_cursor(self._options_component.winid, { 1, 0 })
     end
-    self._input_component:map('i', { '<C-n>', '<Down>' }, move_next)
+    self._input_component:map('i', '<Down>', function()
+        Utils.move_win_cursor(self._options_component.winid, 1)
+    end)
+    self._input_component:map('i', '<Up>', function()
+        Utils.move_win_cursor(self._options_component.winid, -1)
+    end)
+    self._input_component:map('i', '<enter>', function()
+        vim.cmd('stopinsert')
+        self:_submit_option()
+    end)
+    self._input_component:map('i', '<C-n>', move_next)
     self._input_component:map('n', { 'j', '<C-n>', '<Down>' }, move_next)
-    self._input_component:map('i', { '<enter>' }, move_next)
     self._input_component:map('n', { '<esc>', 'q' }, function()
         self._layout:unmount()
         if vim.api.nvim_win_is_valid(self._prev_win) then
@@ -297,6 +306,28 @@ function FavoritesView:_execute_plugin_goal_node(node, project)
     Console.execute_command(command.cmd, command.args, show_output)
 end
 
+---@private Execute the highlighted favorite of the options list
+function FavoritesView:_submit_option()
+    local current_node = self._options_tree:get_node()
+    if not current_node or current_node.type == 'loading' or current_node.type == 'project' then
+        return
+    end
+    local project = self:_lookup_project(current_node.project_id)
+    vim.schedule(function()
+        if vim.api.nvim_win_is_valid(self._prev_win) then
+            vim.api.nvim_set_current_win(self._prev_win)
+        end
+        self._layout:unmount()
+        if current_node.type == 'custom_command' then
+            self:_execute_custom_command_node(current_node, project)
+        elseif current_node.type == 'lifecycle' then
+            self:_execute_lifecycle_node(current_node, project)
+        elseif current_node.type == 'goal' then
+            self:_execute_plugin_goal_node(current_node, project)
+        end
+    end)
+end
+
 ---@private Create the options component
 function FavoritesView:_create_options_component()
     self._options_component = Popup(vim.tbl_deep_extend('force', self._default_opts, {
@@ -309,24 +340,7 @@ function FavoritesView:_create_options_component()
     }))
     self:_create_options_tree_list()
     self._options_component:map('n', '<enter>', function()
-        local current_node = self._options_tree:get_node()
-        if not current_node or current_node.type == 'loading' or current_node.type == 'project' then
-            return
-        end
-        local project = self:_lookup_project(current_node.project_id)
-        vim.schedule(function()
-            if vim.api.nvim_win_is_valid(self._prev_win) then
-                vim.api.nvim_set_current_win(self._prev_win)
-            end
-            self._layout:unmount()
-            if current_node.type == 'custom_command' then
-                self:_execute_custom_command_node(current_node, project)
-            elseif current_node.type == 'lifecycle' then
-                self:_execute_lifecycle_node(current_node, project)
-            elseif current_node.type == 'goal' then
-                self:_execute_plugin_goal_node(current_node, project)
-            end
-        end)
+        self:_submit_option()
     end)
     self._options_component:map('n', 'i', function()
         vim.api.nvim_set_current_win(self._input_component.winid)
@@ -351,6 +365,7 @@ function FavoritesView:_create_options_component()
             require('maven').refresh_projects_view(self._projects)
         end
     end)
+    Utils.map_arrow_keys(self._options_component)
 end
 
 ---@private Crete the layout
