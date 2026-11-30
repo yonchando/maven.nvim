@@ -97,4 +97,86 @@ T['return nil for non java files'] = function()
     eq(JavaTestParser.parse(lines(junit5), ''), nil)
 end
 
+local nested_source = [[
+class FooTest {
+  @Test
+  void outer() {}
+
+  @Nested
+  class WhenEmpty {
+    @Test
+    void isEmpty() {}
+
+    @Nested
+    @DisplayName("and then { something")
+    class AndThen {
+      @Test void deep() {}
+    }
+  }
+
+  @Nested class WhenFull {
+    @ParameterizedTest
+    @ValueSource(strings = { "}", "{" })
+    void isFull(String s) {}
+  }
+
+  static class Helper {
+    @Test
+    void notRunnable() {}
+  }
+
+  @Test
+  void last() {}
+}
+]]
+
+T['parse @Nested classes'] = function()
+    local result = JavaTestParser.parse(lines(nested_source), 'FooTest.java')
+    eq(result.class_name, 'FooTest')
+    eq(result.display_name, 'FooTest')
+    eq(result.methods, { 'outer', 'last' })
+    eq(#result.nested, 2)
+    local empty = result.nested[1]
+    eq(empty.class_name, 'FooTest$WhenEmpty')
+    eq(empty.display_name, 'FooTest.WhenEmpty')
+    eq(empty.methods, { 'isEmpty' })
+    eq(empty.nested[1].class_name, 'FooTest$WhenEmpty$AndThen')
+    eq(empty.nested[1].methods, { 'deep' })
+    eq(result.nested[2].class_name, 'FooTest$WhenFull')
+    eq(result.nested[2].methods, { 'isFull' })
+end
+
+T['ignore braces, class and annotations in comments and strings'] = function()
+    local source = [[
+class CommentTest {
+  // class Fake { @Test void a() {}
+  /* @Nested
+     class AlsoFake { */
+  @Test(expected = IllegalStateException.class)
+  void real() {
+    String s = "} class X {";
+    char c = '{';
+    String t = """
+        }}} class Y {
+        """;
+  }
+
+  @Nested
+  class Inner {
+    @Test void inner() {}
+  }
+}
+]]
+    local result = JavaTestParser.parse(lines(source), 'CommentTest.java')
+    eq(result.methods, { 'real' })
+    eq(#result.nested, 1)
+    eq(result.nested[1].class_name, 'CommentTest$Inner')
+    eq(result.nested[1].methods, { 'inner' })
+end
+
+T['flat classes have no nested classes'] = function()
+    local result = JavaTestParser.parse(lines(junit5), 'FooTest.java')
+    eq(result.nested, {})
+end
+
 return T

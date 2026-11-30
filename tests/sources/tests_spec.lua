@@ -65,4 +65,26 @@ T['tests source']['return nil for a buffer without tests'] = function()
     vim.cmd('bwipeout!')
 end
 
+T['tests source']['list @Nested classes and methods'] = function()
+    local file = root .. '/mod-a/src/test/java/a/NestedTest.java'
+    write(
+        file,
+        'class NestedTest {\n  @Test\n  void top() {}\n  @Nested\n  class Inner {\n'
+            .. '    @Test\n    void x() {}\n  }\n}'
+    )
+    vim.cmd('edit ' .. vim.fn.fnameescape(file))
+    local entries = Tests.from_buffer(vim.api.nvim_get_current_buf())
+    vim.cmd('bwipeout!')
+    local got = vim.tbl_map(function(e)
+        return { e.name, e.test_arg }
+    end, entries)
+    eq(got, {
+        { 'NestedTest', 'NestedTest,NestedTest$*' },
+        { 'NestedTest#top', 'NestedTest#top' },
+        { 'NestedTest.Inner', 'NestedTest$Inner' },
+        { 'NestedTest.Inner#x', 'NestedTest$Inner#x' },
+    })
+    eq(entries[3].description, 'Run all tests in nested class')
+end
+
 return T

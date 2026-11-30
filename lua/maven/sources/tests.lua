@@ -27,6 +27,35 @@ M.find_pom = function(path)
     return vim.fs.joinpath(root, 'pom.xml')
 end
 
+---Append the entries of a test class and its nested classes
+---@param entries TestEntry[]
+---@param pom_xml_path string
+---@param test_class JavaTestClass
+---@param description string
+local function append_entries(entries, pom_xml_path, test_class, description)
+    local class_name = test_class.class_name
+    local nested = test_class.nested or {}
+    -- Surefire filters discovered tests by class name, so nested classes must be matched explicitly
+    local class_arg = #nested > 0 and (class_name .. ',' .. class_name .. '$*') or class_name
+    table.insert(entries, {
+        name = test_class.display_name or class_name,
+        description = description,
+        pom_xml_path = pom_xml_path,
+        test_arg = class_arg,
+    })
+    for _, method in ipairs(test_class.methods) do
+        table.insert(entries, {
+            name = (test_class.display_name or class_name) .. '#' .. method,
+            description = 'Run test',
+            pom_xml_path = pom_xml_path,
+            test_arg = class_name .. '#' .. method,
+        })
+    end
+    for _, child in ipairs(nested) do
+        append_entries(entries, pom_xml_path, child, 'Run all tests in nested class')
+    end
+end
+
 ---Build the entries of a test class
 ---@param file_path string
 ---@param test_class JavaTestClass
@@ -37,24 +66,8 @@ local function entries_for(file_path, test_class, description)
     if not pom_xml_path then
         return {}
     end
-    local class_name = test_class.class_name
-    local entries = {
-        {
-            name = class_name,
-            description = description,
-            pom_xml_path = pom_xml_path,
-            test_arg = class_name,
-        },
-    }
-    for _, method in ipairs(test_class.methods) do
-        local name = class_name .. '#' .. method
-        table.insert(entries, {
-            name = name,
-            description = 'Run test',
-            pom_xml_path = pom_xml_path,
-            test_arg = name,
-        })
-    end
+    local entries = {}
+    append_entries(entries, pom_xml_path, test_class, description)
     return entries
 end
 
