@@ -49,7 +49,7 @@
 
 ```lua
 {
-   "oclay1st/maven.nvim",
+   "yonchando/maven.nvim",
    cmd = { "Maven", "MavenInit", "MavenExec", "MavenFavorites", "MavenTest" },
    dependencies = {
       "MunifTanjim/nui.nvim",
@@ -61,6 +61,34 @@
       { '<leader>Mf', '<cmd>MavenFavorites<cr>', desc = 'Maven Favorite Commands' }
    }
 }
+```
+
+### vim.pack
+
+```lua
+vim.pack.add({
+	"https://github.com/MunifTanjim/nui.nvim",
+	"https://github.com/yonchando/maven.nvim",
+})
+
+require("maven").setup()
+
+vim.keymap.set("n", "<leader>mm", function()
+	vim.cmd("Maven")
+end)
+
+vim.keymap.set("n", "<leader>mr", function()
+	vim.cmd("MavenExec")
+end)
+
+vim.keymap.set("n", "<leader>mt", function()
+	vim.cmd("MavenTest")
+end)
+
+vim.keymap.set("n", "<leader>mf", function()
+	vim.cmd("MavenFavorites")
+end)
+
 ```
 
 ## ⚙️  Default configuration
