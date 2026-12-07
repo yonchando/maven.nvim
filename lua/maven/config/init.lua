@@ -160,20 +160,8 @@ local defaultOptions = {
         },
     },
     test_view = {
-        size = {
-            width = '50%',
-            height = '40%',
-        },
-        input_win = {
-            border = {
-                style = { '╭', '─', '╮', '│', '│', '─', '│', '│' },
-            },
-        },
-        options_win = {
-            border = {
-                style = { '', '', '', '│', '╯', '─', '╰', '│' },
-            },
-        },
+        position = 'right',
+        size = 50,
     },
     console = {
         show_command_execution = true,

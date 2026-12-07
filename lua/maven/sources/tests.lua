@@ -1,5 +1,4 @@
 local JavaTestParser = require('maven.parsers.java_test_parser')
-local FileUtils = require('maven.utils.fs')
 
 ---@class TestEntry
 ---@field name string
@@ -8,10 +7,6 @@ local FileUtils = require('maven.utils.fs')
 ---@field test_arg string value passed to -Dtest
 
 local M = {}
-
-local test_file_pattern = '[/\\]src[/\\]test[/\\].+%.java$'
-
-local scan_depth = 20
 
 ---Find the nearest pom.xml going upward from a path
 ---@param path string file or directory
@@ -86,31 +81,6 @@ M.from_buffer = function(bufnr)
     end
     local entries = entries_for(file_path, test_class, 'Run all tests in class')
     return #entries > 0 and entries or nil
-end
-
----Load the tests of every module under a pom.xml
----@param pom_xml_path string
----@return TestEntry[]
-M.from_project = function(pom_xml_path)
-    local root = vim.fs.dirname(pom_xml_path)
-    local files = {}
-    FileUtils.scan_dir_async(root, {
-        depth = scan_depth,
-        search_pattern = test_file_pattern,
-        on_insert = function(path)
-            table.insert(files, path)
-        end,
-    })
-    table.sort(files)
-    local entries = {}
-    for _, file_path in ipairs(files) do
-        local test_class = JavaTestParser.parse(FileUtils.read_lines(file_path), file_path)
-        if test_class then
-            local relative_path = file_path:sub(#root + 2)
-            vim.list_extend(entries, entries_for(file_path, test_class, relative_path))
-        end
-    end
-    return entries
 end
 
 return M

@@ -15,6 +15,7 @@ local projects_view ---@type ProjectView
 local execution_view ---@type ExecutionView
 local initializer_view ---@type InitializerView
 local argument_view ---@type ArgumentView
+local test_view ---@type TestView
 
 ---Setup the plugin
 M.setup = function(opts)
@@ -99,20 +100,27 @@ M.show_favorite_commands = function(projects)
     end
 end
 
----Show the tests of the current buffer, or of the nearest project when the buffer has none
+---Toggle the tests sidebar, listing the tests of the current buffer
 M.show_test_view = function()
-    local bufnr = vim.api.nvim_get_current_buf()
-    local entries = Tests.from_buffer(bufnr)
-    if not entries then
-        local buf_name = vim.api.nvim_buf_get_name(bufnr)
-        local pom_xml_path = Tests.find_pom(buf_name ~= '' and buf_name or vim.fn.getcwd())
-        entries = pom_xml_path and Tests.from_project(pom_xml_path) or {}
-    end
-    if #entries == 0 then
-        vim.notify('No tests found', vim.log.levels.WARN)
+    if test_view and test_view:is_valid() and test_view:is_focused() then
+        test_view:hide()
         return
     end
-    TestView.new(entries):mount()
+    local entries = Tests.from_buffer(vim.api.nvim_get_current_buf())
+    if not entries then
+        vim.notify('No tests found in current buffer', vim.log.levels.WARN)
+        return
+    end
+    if not test_view or not test_view:is_valid() then
+        -- the view was never created, or its buffer was deleted (e.g. with `:bd`)
+        if test_view then
+            test_view:unmount()
+        end
+        test_view = TestView.new()
+        test_view:mount()
+    end
+    test_view:focus()
+    test_view:set_entries(entries)
 end
 
 return M

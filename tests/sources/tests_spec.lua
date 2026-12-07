@@ -38,18 +38,6 @@ T['tests source']['find nearest pom from a nested file'] = function()
     eq(Tests.find_pom(root .. '/mod-b/src/test/java/b/Helper.java'), root .. '/pom.xml')
 end
 
-T['tests source']['list tests of every module with their own pom'] = function()
-    local entries = Tests.from_project(root .. '/pom.xml')
-    eq(#entries, 2)
-    eq(entries[1].name, 'ATest')
-    eq(entries[1].test_arg, 'ATest')
-    eq(entries[1].description, 'mod-a/src/test/java/a/ATest.java')
-    eq(entries[1].pom_xml_path, root .. '/mod-a/pom.xml')
-    eq(entries[2].name, 'ATest#first')
-    eq(entries[2].test_arg, 'ATest#first')
-    eq(entries[2].pom_xml_path, root .. '/mod-a/pom.xml')
-end
-
 T['tests source']['list tests of a buffer'] = function()
     local file = root .. '/mod-a/src/test/java/a/ATest.java'
     vim.cmd('edit ' .. vim.fn.fnameescape(file))
