@@ -205,8 +205,7 @@ function ExecutionView:_complete_option()
     end
     self._option_moved = false
     vim.schedule(function()
-        local line_text =
-            vim.api.nvim_buf_get_lines(self._input_component.bufnr, 0, 1, false)[1]
+        local line_text = vim.api.nvim_buf_get_lines(self._input_component.bufnr, 0, 1, false)[1]
         line_text = string.gsub(line_text, '(%S+)$', '')
         local text = line_text .. current_node.name .. ' '
         vim.api.nvim_buf_set_lines(self._input_component.bufnr, 0, 1, false, { text })

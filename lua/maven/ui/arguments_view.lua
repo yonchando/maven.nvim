@@ -202,8 +202,7 @@ function ArgumentView:_toggle_option()
     vim.schedule(function()
         for i = 1, #MavenConfig.options.default_arguments_view.arguments do
             if
-                MavenConfig.options.default_arguments_view.arguments[i].arg
-                    == current_node.arg
+                MavenConfig.options.default_arguments_view.arguments[i].arg == current_node.arg
                 and MavenConfig.options.default_arguments_view.arguments[i].value
                     == current_node.value
             then
