@@ -42,8 +42,11 @@ T['tests source']['list tests of a buffer'] = function()
     local file = root .. '/mod-a/src/test/java/a/ATest.java'
     vim.cmd('edit ' .. vim.fn.fnameescape(file))
     local entries = Tests.from_buffer(vim.api.nvim_get_current_buf())
-    eq(#entries, 2)
-    eq(entries[2].name, 'ATest#first')
+    eq(#entries, 3)
+    eq(entries[1].name, 'All tests')
+    eq(entries[1].test_arg, nil)
+    eq(entries[1].pom_xml_path, root .. '/mod-a/pom.xml')
+    eq(entries[3].name, 'ATest#first')
     vim.cmd('bwipeout!')
 end
 
@@ -67,12 +70,13 @@ T['tests source']['list @Nested classes and methods'] = function()
         return { e.name, e.test_arg }
     end, entries)
     eq(got, {
+        { 'All tests' },
         { 'NestedTest', 'NestedTest,NestedTest$*' },
         { 'NestedTest#top', 'NestedTest#top' },
         { 'NestedTest.Inner', 'NestedTest$Inner' },
         { 'NestedTest.Inner#x', 'NestedTest$Inner#x' },
     })
-    eq(entries[3].description, 'Run all tests in nested class')
+    eq(entries[4].description, 'Run all tests in nested class')
 end
 
 return T

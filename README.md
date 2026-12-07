@@ -33,7 +33,7 @@
 - Cache dependencies, plugins and command options
 - List, add and remove favorite commands
 - Set default arguments for executions
-- Run the tests of the current file (`:MavenTest`)
+- Run the tests of the current file or of its whole module (`:MavenTest`)
 
 ## ⚡️ Requirements
 

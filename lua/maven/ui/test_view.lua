@@ -25,8 +25,11 @@ end
 ---Run a test entry
 ---@param entry TestEntry
 local function run_test(entry)
-    local command =
-        CommandBuilder.build_mvn_cmd(entry.pom_xml_path, { 'test', '-Dtest=' .. entry.test_arg })
+    local args = { 'test' }
+    if entry.test_arg then
+        table.insert(args, '-Dtest=' .. entry.test_arg)
+    end
+    local command = CommandBuilder.build_mvn_cmd(entry.pom_xml_path, args)
     local show_output = MavenConfig.options.console.show_command_execution
     Console.execute_command(command.cmd, command.args, show_output, function(state)
         vim.schedule(function()

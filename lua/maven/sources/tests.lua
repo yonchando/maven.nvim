@@ -4,7 +4,7 @@ local JavaTestParser = require('maven.parsers.java_test_parser')
 ---@field name string
 ---@field description string
 ---@field pom_xml_path string
----@field test_arg string value passed to -Dtest
+---@field test_arg string|nil value passed to -Dtest, nil to run every test of the module
 
 local M = {}
 
@@ -61,7 +61,13 @@ local function entries_for(file_path, test_class, description)
     if not pom_xml_path then
         return {}
     end
-    local entries = {}
+    local entries = {
+        {
+            name = 'All tests',
+            description = 'Run all tests in module',
+            pom_xml_path = pom_xml_path,
+        },
+    }
     append_entries(entries, pom_xml_path, test_class, description)
     return entries
 end
