@@ -8,6 +8,7 @@ local ArgumentView = require('maven.ui.arguments_view')
 local FavoritesView = require('maven.ui.favorites_view')
 local TestView = require('maven.ui.test_view')
 local Tests = require('maven.sources.tests')
+local TestRunner = require('maven.utils.test_runner')
 
 local M = {}
 
@@ -121,6 +122,40 @@ M.show_test_view = function()
     end
     test_view:focus()
     test_view:set_entries(entries)
+end
+
+---Run the test method under the cursor, or pick one of the tests of the class under the cursor
+M.test_nearest = function()
+    local lnum = vim.api.nvim_win_get_cursor(0)[1]
+    local nearest = Tests.nearest(vim.api.nvim_get_current_buf(), lnum)
+    if not nearest then
+        vim.notify('No tests found in current buffer', vim.log.levels.WARN)
+        return
+    end
+    if nearest.entry then
+        TestRunner.run(nearest.entry)
+        return
+    end
+    vim.ui.select(nearest.choices, {
+        prompt = 'Select test',
+        format_item = function(entry)
+            return entry.name
+        end,
+    }, function(entry)
+        if entry then
+            TestRunner.run(entry)
+        end
+    end)
+end
+
+---Run every test of the current buffer
+M.test_file = function()
+    local entry = Tests.for_file(vim.api.nvim_get_current_buf())
+    if not entry then
+        vim.notify('No tests found in current buffer', vim.log.levels.WARN)
+        return
+    end
+    TestRunner.run(entry)
 end
 
 return M

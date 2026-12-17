@@ -3,6 +3,8 @@
 ---@field display_name string readable name, e.g. 'FooTest.Inner'
 ---@field methods string[]
 ---@field nested JavaTestClass[] @Nested classes, in source order
+---@field range { start: number, finish: number } lines of the class, from its declaration to its closing brace
+---@field method_ranges table<string, { start: number, finish: number }> lines of each test method, from its first annotation to its closing brace
 
 local JavaTestParser = {}
 
@@ -120,7 +122,14 @@ end
 ---@param display_name string
 ---@return JavaTestClass
 local function new_class(name, display_name)
-    return { class_name = name, display_name = display_name, methods = {}, nested = {} }
+    return {
+        class_name = name,
+        display_name = display_name,
+        methods = {},
+        nested = {},
+        range = { start = 1, finish = 1 },
+        method_ranges = {},
+    }
 end
 
 ---@param class JavaTestClass
@@ -166,6 +175,9 @@ JavaTestParser.parse = function(lines, file_name)
     local pending_class = nil
     local pending_nested = false
     local pending_test = false
+    local pending_test_start = nil
+    -- test method whose body is being read: { class, name, start, depth, opened }
+    local pending_method = nil
     local seen = {}
     local state = { mode = 'code' }
 
@@ -173,17 +185,26 @@ JavaTestParser.parse = function(lines, file_name)
         return stack[#stack]
     end
 
-    for _, raw_line in ipairs(lines) do
+    local function close_method(lnum)
+        pending_method.class.method_ranges[pending_method.name] =
+            { start = pending_method.start, finish = lnum }
+        pending_method = nil
+    end
+
+    for lnum, raw_line in ipairs(lines) do
         local line = sanitize(raw_line, state)
         local annotation = match_annotation(line)
         if annotation and test_annotations[annotation] then
+            if not pending_test then
+                pending_test_start = lnum
+            end
             pending_test = true
         elseif annotation == 'Nested' then
             pending_nested = true
         end
         if pending_test then
             local code = strip_annotations(line)
-            local method = string.match(code, '([%w_$]+)%s*%(')
+            local method_pos, _, method = string.find(code, '([%w_$]+)%s*%(')
             if method then
                 pending_test = false
                 local frame = current_frame()
@@ -193,6 +214,16 @@ JavaTestParser.parse = function(lines, file_name)
                     if not seen[class][method] then
                         seen[class][method] = true
                         table.insert(class.methods, method)
+                        pending_method = {
+                            class = class,
+                            name = method,
+                            start = pending_test_start or lnum,
+                            depth = depth,
+                            opened = false,
+                            -- braces before the name (annotation arguments) are not the body
+                            line = lnum,
+                            col = #line - #code + method_pos,
+                        }
                     end
                 end
             end
@@ -201,15 +232,23 @@ JavaTestParser.parse = function(lines, file_name)
         local declarations = find_class_declarations(line)
         local next_decl = 1
         for pos = 1, #line do
+            local in_method = pending_method
+                and (pending_method.line ~= lnum or pos > pending_method.col)
             local decl = declarations[next_decl]
             if decl and pos == decl.pos then
                 next_decl = next_decl + 1
-                pending_class = { name = decl.name, nested = pending_nested }
+                pending_class = { name = decl.name, nested = pending_nested, line = lnum }
                 pending_nested = false
             end
             local c = line:sub(pos, pos)
-            if c == '{' then
+            if c == ';' and in_method and not pending_method.opened then
+                -- method without body
+                close_method(lnum)
+            elseif c == '{' then
                 depth = depth + 1
+                if in_method and not pending_method.opened then
+                    pending_method.opened = true
+                end
                 if pending_class then
                     local parent = current_frame()
                     local class = nil
@@ -222,15 +261,24 @@ JavaTestParser.parse = function(lines, file_name)
                         )
                         table.insert(parent.class.nested, class)
                     end
+                    if class then
+                        class.range = { start = pending_class.line, finish = lnum }
+                    end
                     table.insert(stack, { class = class, depth = depth })
                     pending_class = nil
                 end
             elseif c == '}' then
                 local frame = current_frame()
                 if frame and frame.depth == depth then
+                    if frame.class then
+                        frame.class.range.finish = lnum
+                    end
                     table.remove(stack)
                 end
                 depth = depth - 1
+                if in_method and pending_method.opened and depth == pending_method.depth then
+                    close_method(lnum)
+                end
             end
         end
     end

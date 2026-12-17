@@ -179,4 +179,30 @@ T['flat classes have no nested classes'] = function()
     eq(result.nested, {})
 end
 
+T['record line ranges of classes and test methods'] = function()
+    local source = [[
+class RangeTest {
+  @Test
+  @DisplayName("braces { in } strings")
+  void multi() {
+    if (true) {
+    }
+  }
+
+  @ParameterizedTest @ValueSource(strings = { "a" }) void inline(String s) { }
+
+  @Nested
+  class Inner {
+    @Test void x() {}
+  }
+}
+]]
+    local result = JavaTestParser.parse(lines(source), 'RangeTest.java')
+    eq(result.range, { start = 1, finish = 15 })
+    eq(result.method_ranges.multi, { start = 2, finish = 7 })
+    eq(result.method_ranges.inline, { start = 9, finish = 9 })
+    eq(result.nested[1].range, { start = 12, finish = 14 })
+    eq(result.nested[1].method_ranges.x, { start = 13, finish = 13 })
+end
+
 return T

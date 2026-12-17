@@ -3,8 +3,7 @@ local Tree = require('nui.tree')
 local Line = require('nui.line')
 local highlights = require('maven.config.highlights')
 local MavenConfig = require('maven.config')
-local CommandBuilder = require('maven.utils.cmd_builder')
-local Console = require('maven.utils.console')
+local TestRunner = require('maven.utils.test_runner')
 local Utils = require('maven.utils')
 
 ---Line of the buffer where the tests tree starts, below the header
@@ -22,31 +21,13 @@ function TestView.new()
     return setmetatable({ _entries = {} }, TestView)
 end
 
----Run a test entry
----@param entry TestEntry
-local function run_test(entry)
-    local args = { 'test' }
-    if entry.test_arg then
-        table.insert(args, '-Dtest=' .. entry.test_arg)
-    end
-    local command = CommandBuilder.build_mvn_cmd(entry.pom_xml_path, args)
-    local show_output = MavenConfig.options.console.show_command_execution
-    Console.execute_command(command.cmd, command.args, show_output, function(state)
-        vim.schedule(function()
-            if Utils.FAILED_STATE == state then
-                vim.notify('Failed test execution: ' .. entry.name, vim.log.levels.ERROR)
-            end
-        end)
-    end)
-end
-
 ---@private Run the entry under the cursor, keeping the sidebar open and focused
 function TestView:_run_current()
     local node = self._tree:get_node()
     if not node or not node.entry then
         return
     end
-    run_test(node.entry)
+    TestRunner.run(node.entry)
     -- the console takes the focus when it is shown, come back to the sidebar
     if self:is_visible() then
         vim.api.nvim_set_current_win(self._win.winid)

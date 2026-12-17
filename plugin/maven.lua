@@ -14,6 +14,22 @@ vim.api.nvim_create_user_command('MavenFavorites', function()
     require('maven').show_favorite_commands()
 end, { desc = 'Show Maven Favorite Commands', bar = true, nargs = 0 })
 
-vim.api.nvim_create_user_command('MavenTest', function()
-    require('maven').show_test_view()
-end, { desc = 'Show Maven Test UI', bar = true, nargs = 0 })
+vim.api.nvim_create_user_command('MavenTest', function(opts)
+    local maven = require('maven')
+    if opts.args == '' then
+        maven.show_test_view()
+    elseif opts.args == '-n' then
+        maven.test_nearest()
+    elseif opts.args == '-f' then
+        maven.test_file()
+    else
+        vim.notify('MavenTest: unknown argument ' .. opts.args, vim.log.levels.ERROR)
+    end
+end, {
+    desc = 'Show Maven Test UI, run the nearest test (-n) or the tests of the current file (-f)',
+    bar = true,
+    nargs = '?',
+    complete = function()
+        return { '-n', '-f' }
+    end,
+})

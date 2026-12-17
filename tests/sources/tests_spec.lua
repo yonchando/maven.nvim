@@ -79,4 +79,71 @@ T['tests source']['list @Nested classes and methods'] = function()
     eq(entries[4].description, 'Run all tests in nested class')
 end
 
+local nearest_source = table.concat({
+    'class NearTest {', -- 1
+    '  @Test', -- 2
+    '  void first() {', -- 3
+    '    int a = 1;', -- 4
+    '  }', -- 5
+    '', -- 6
+    '  @Test', -- 7
+    '  void second() {}', -- 8
+    '  @Nested', -- 9
+    '  class Inner {', -- 10
+    '    @Test void x() {}', -- 11
+    '    @Test void y() {}', -- 12
+    '  }', -- 13
+    '}', -- 14
+}, '\n')
+
+local function open_nearest()
+    local file = root .. '/mod-a/src/test/java/a/NearTest.java'
+    write(file, nearest_source)
+    vim.cmd('edit ' .. vim.fn.fnameescape(file))
+    return vim.api.nvim_get_current_buf()
+end
+
+local function names(entries)
+    return vim.tbl_map(function(e)
+        return e.test_arg
+    end, entries)
+end
+
+T['tests source']['nearest test method'] = function()
+    local bufnr = open_nearest()
+    eq(Tests.nearest(bufnr, 2).entry.test_arg, 'NearTest#first')
+    eq(Tests.nearest(bufnr, 3).entry.test_arg, 'NearTest#first')
+    eq(Tests.nearest(bufnr, 4).entry.test_arg, 'NearTest#first')
+    eq(Tests.nearest(bufnr, 8).entry.test_arg, 'NearTest#second')
+    eq(Tests.nearest(bufnr, 12).entry.test_arg, 'NearTest$Inner#y')
+    eq(Tests.nearest(bufnr, 12).entry.pom_xml_path, root .. '/mod-a/pom.xml')
+    vim.cmd('bwipeout!')
+end
+
+T['tests source']['nearest offers the tests of the class under the cursor'] = function()
+    local bufnr = open_nearest()
+    local all = { 'NearTest#first', 'NearTest#second', 'NearTest$Inner#x', 'NearTest$Inner#y' }
+    eq(names(Tests.nearest(bufnr, 1).choices), all)
+    eq(names(Tests.nearest(bufnr, 6).choices), all)
+    eq(names(Tests.nearest(bufnr, 10).choices), { 'NearTest$Inner#x', 'NearTest$Inner#y' })
+    eq(Tests.nearest(bufnr, 6).entry, nil)
+    vim.cmd('bwipeout!')
+end
+
+T['tests source']['nearest returns nil without tests'] = function()
+    vim.cmd('edit ' .. vim.fn.fnameescape(root .. '/mod-b/src/test/java/b/Helper.java'))
+    eq(Tests.nearest(vim.api.nvim_get_current_buf(), 1), nil)
+    eq(Tests.for_file(vim.api.nvim_get_current_buf()), nil)
+    vim.cmd('bwipeout!')
+end
+
+T['tests source']['run every test of a file'] = function()
+    local bufnr = open_nearest()
+    eq(Tests.for_file(bufnr).test_arg, 'NearTest,NearTest$*')
+    vim.cmd('bwipeout!')
+    vim.cmd('edit ' .. vim.fn.fnameescape(root .. '/mod-a/src/test/java/a/ATest.java'))
+    eq(Tests.for_file(vim.api.nvim_get_current_buf()).test_arg, 'ATest')
+    vim.cmd('bwipeout!')
+end
+
 return T
