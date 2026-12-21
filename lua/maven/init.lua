@@ -158,4 +158,9 @@ M.test_file = function()
     TestRunner.run(entry)
 end
 
+---Re-run the last test run
+M.test_last = function()
+    TestRunner.run_last()
+end
+
 return M

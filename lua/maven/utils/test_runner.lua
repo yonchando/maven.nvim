@@ -8,6 +8,7 @@ local M = {}
 ---Run a test entry with `mvn test`
 ---@param entry TestEntry
 M.run = function(entry)
+    M.last = entry
     local args = { 'test' }
     if entry.test_arg then
         table.insert(args, '-Dtest=' .. entry.test_arg)
@@ -21,6 +22,15 @@ M.run = function(entry)
             end
         end)
     end)
+end
+
+---Re-run the last test entry run with `M.run`
+M.run_last = function()
+    if not M.last then
+        vim.notify('MavenTest: no test run yet', vim.log.levels.WARN)
+        return
+    end
+    M.run(M.last)
 end
 
 return M

@@ -35,6 +35,7 @@
 - Set default arguments for executions
 - Run the tests of the current file or of its whole module (`:MavenTest`)
 - Run the test under the cursor (`:MavenTest -n`, picks a test of the class when the cursor is not inside a test method) or every test of the current file (`:MavenTest -f`)
+- Re-run the last test run (`:MavenTest -L`)
 
 ## ⚡️ Requirements
 
