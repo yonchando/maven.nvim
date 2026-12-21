@@ -9,6 +9,7 @@ local FavoritesView = require('maven.ui.favorites_view')
 local TestView = require('maven.ui.test_view')
 local Tests = require('maven.sources.tests')
 local TestRunner = require('maven.utils.test_runner')
+local Console = require('maven.utils.console')
 
 local M = {}
 
@@ -161,6 +162,16 @@ end
 ---Re-run the last test run
 M.test_last = function()
     TestRunner.run_last()
+end
+
+---Toggle the Maven console, where test and command output is shown
+---@return boolean found
+M.test_output = function()
+    if Console.toggle() then
+        return true
+    end
+    vim.notify('maven.nvim: no maven output to show', vim.log.levels.WARN)
+    return false
 end
 
 return M

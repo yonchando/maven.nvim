@@ -149,6 +149,33 @@ local function line_reader(on_line)
     end
 end
 
+---Show or hide the console; hiding the last window of the tab switches it to the alternate buffer
+---@return boolean found false when no console has been opened yet
+function M.toggle()
+    if not (_buf and vim.api.nvim_buf_is_valid(_buf) and vim.api.nvim_buf_is_loaded(_buf)) then
+        return false
+    end
+    local shown = vim.fn.win_findbuf(_buf)
+    local tab_wins = vim.api.nvim_tabpage_list_wins(0)
+    for _, winid in ipairs(shown) do
+        if vim.tbl_contains(tab_wins, winid) then
+            if #tab_wins == 1 then
+                vim.api.nvim_win_call(winid, function()
+                    vim.cmd('silent! buffer #')
+                end)
+            else
+                pcall(vim.api.nvim_win_hide, winid)
+            end
+            return true
+        end
+    end
+    vim.cmd('botright 15split')
+    _win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(_win, _buf)
+    pcall(vim.api.nvim_win_set_cursor, _win, { vim.api.nvim_buf_line_count(_buf), 0 })
+    return true
+end
+
 ---Execute maven command
 ---@param command string
 ---@param args string[]
