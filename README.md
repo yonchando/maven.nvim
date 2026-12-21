@@ -36,6 +36,7 @@
 - Run the tests of the current file or of its whole module (`:MavenTest`)
 - Run the test under the cursor (`:MavenTest -n`, picks a test of the class when the cursor is not inside a test method) or every test of the current file (`:MavenTest -f`)
 - Re-run the last test run (`:MavenTest -L`)
+- Show or hide the Maven console with the test and command output (`:MavenTest -o`, or `require('maven').test_output()`)
 
 ## ⚡️ Requirements
 
