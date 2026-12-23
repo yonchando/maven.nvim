@@ -77,7 +77,10 @@ local append_line = function(line)
     local last_line = vim.api.nvim_buf_line_count(_buf)
     vim.fn.appendbufline(_buf, last_line - 1, line)
     highlight_buf_line(_buf, line, last_line - 1)
-    pcall(vim.api.nvim_win_set_cursor, _win, { last_line, 0 })
+    -- the window may have been closed or switched to another buffer while the command is running
+    if _win and vim.api.nvim_win_is_valid(_win) and vim.api.nvim_win_get_buf(_win) == _buf then
+        vim.api.nvim_win_set_cursor(_win, { last_line, 0 })
+    end
 end
 
 ---Find a window to show the console in, never the projects view nor a floating window
