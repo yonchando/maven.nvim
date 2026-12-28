@@ -79,6 +79,30 @@ T['parse pom with single module'] = function()
     eq(result.module_paths[1], 'only-module')
 end
 
+T['parse empty tags as missing'] = function()
+    for _, name in ipairs({ '<name/>', '<name></name>' }) do
+        local result = PomParser.parse(
+            '<project><groupId/><artifactId>my-app</artifactId><version/>' .. name .. '</project>'
+        )
+        eq(result.group_id, nil)
+        eq(result.artifact_id, 'my-app')
+        eq(result.version, nil)
+        eq(result.name, nil)
+    end
+end
+
+T['parse tags with attributes or comments as text'] = function()
+    local result = PomParser.parse([[
+<project>
+  <artifactId>my-app</artifactId>
+  <version combine.self="override">1.0.0</version>
+  <name>My<!-- comment -->App</name>
+</project>
+]])
+    eq(result.version, '1.0.0')
+    eq(result.name, 'MyApp')
+end
+
 T['parse errors on missing project tag'] = function()
     MiniTest.expect.error(function()
         PomParser.parse('<invalid><root/></invalid>')

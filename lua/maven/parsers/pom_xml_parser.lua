@@ -12,6 +12,23 @@ local FileUtils = require('maven.utils.fs')
 ---@class PomParser
 local PomParser = {}
 
+---Get the text of a tag. The xml parser returns a table instead of a string when the tag is
+---empty (`<name/>`), has attributes or contains comments
+---@param value? string|table
+---@return string|nil
+local function parse_text(value)
+    if type(value) == 'table' then
+        local texts = {}
+        for _, item in ipairs(value) do
+            if type(item) == 'string' then
+                table.insert(texts, item)
+            end
+        end
+        value = table.concat(texts)
+    end
+    return value ~= '' and value or nil
+end
+
 ---Parse the modules paths
 ---@return string[]
 local function parse_modules_paths(_xml)
@@ -37,10 +54,13 @@ function PomParser.parse(pom_xml_content)
     local _xml = xml_handler.root
     assert(_xml.project, 'Tag <project> not found on pom file')
     return {
-        group_id = _xml.project.groupId,
-        artifact_id = assert(_xml.project.artifactId, 'Tag <artifactId> not found on pom file'),
-        version = _xml.project.version,
-        name = _xml.project.name,
+        group_id = parse_text(_xml.project.groupId),
+        artifact_id = assert(
+            parse_text(_xml.project.artifactId),
+            'Tag <artifactId> not found on pom file'
+        ),
+        version = parse_text(_xml.project.version),
+        name = parse_text(_xml.project.name),
         module_paths = parse_modules_paths(_xml),
     }
 end
